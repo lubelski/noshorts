@@ -162,7 +162,7 @@ test('watch page keeps only the Related chip and selects it', async () => {
   await page.locator('main').evaluate(el => el.insertAdjacentHTML('beforeend', `
     <ytd-watch-flexy><div id="related"><ytd-watch-next-secondary-results-renderer>
       <yt-chip-cloud-chip-renderer id="all" selected><button>All</button></yt-chip-cloud-chip-renderer>
-      <yt-chip-cloud-chip-renderer id="rel"><button onclick="all.removeAttribute('selected'); rel.setAttribute('selected', '')">Related</button></yt-chip-cloud-chip-renderer>
+      <yt-chip-cloud-chip-renderer id="rel"><button onclick="document.getElementById('all').removeAttribute('selected'); this.parentElement.setAttribute('selected', '')">Related</button></yt-chip-cloud-chip-renderer>
       <yt-chip-cloud-chip-renderer id="watched"><button>Watched</button></yt-chip-cloud-chip-renderer>
       <p>Video</p>
     </ytd-watch-next-secondary-results-renderer></div></ytd-watch-flexy>`));

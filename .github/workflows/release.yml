@@ -1,0 +1,92 @@
+# Pull requests: run the tests.
+# Merges to main that change the extension: test, then publish to the
+# Chrome Web Store. Google reviews each upload before Chrome updates installs.
+name: Test and publish
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ["extension/**"]
+  workflow_dispatch:
+
+# One publish at a time, in merge order. Never cancel an upload midway.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  publish:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # for the GitHub release
+    env:
+      CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+      REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+      PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+      EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The store needs a higher version on every upload. Keep major.minor
+      # from manifest.json and use this workflow's run number as the patch.
+      # Only the built zip gets the stamped version, nothing is committed.
+      - name: Stamp version
+        id: version
+        run: |
+          version=$(node -e '
+            const fs = require("fs");
+            const path = "extension/manifest.json";
+            const manifest = JSON.parse(fs.readFileSync(path, "utf8"));
+            const [major, minor] = manifest.version.split(".");
+            manifest.version = `${major}.${minor ?? 0}.${process.env.GITHUB_RUN_NUMBER}`;
+            fs.writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
+            console.log(manifest.version);
+          ')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build zip
+        run: python3 scripts/package.py
+
+      - name: Upload and publish to the Chrome Web Store
+        run: |
+          if [ -z "$REFRESH_TOKEN" ] || [ -z "$EXTENSION_ID" ]; then
+            echo "::warning::Chrome Web Store secrets are not set. Skipping upload."
+            exit 0
+          fi
+          npx --yes chrome-webstore-upload-cli@4 \
+            --source "dist/NoShorts-${{ steps.version.outputs.version }}.zip" \
+            --extension-id "$EXTENSION_ID"
+
+      - name: Record a GitHub release
+        if: env.REFRESH_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            "dist/NoShorts-${{ steps.version.outputs.version }}.zip" \
+            --target "$GITHUB_SHA" \
+            --title "NoShorts ${{ steps.version.outputs.version }}" \
+            --notes "Submitted to the Chrome Web Store for review from $GITHUB_SHA."
