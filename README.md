@@ -21,7 +21,7 @@ A tiny Manifest V3 Chrome extension for desktop YouTube:
 Keep that folder in place. After changing files, click **Reload** on NoShorts in
 Chrome's extension manager, then reload YouTube. Disable or remove it there to undo.
 
-Desktop `youtube.com` and `www.youtube.com` only; Chrome 105+.
+Desktop `youtube.com` and `www.youtube.com` only; Chrome 111+.
 Subscriptions requires signing into YouTube. Signed-out users see YouTube's
 normal sign-in prompt. This extension does not bypass login.
 
@@ -54,6 +54,10 @@ Shorts selectors are structural, not English-text based, and CSS handles lazy-lo
 Shorts. A batched DOM observer identifies the English “Most relevant” shelf by its
 heading, only on Subscriptions. Other interface languages are not yet supported
 for that shelf. New layouts can need new selectors.
+Ask and Create controls are found in layers: a main-world script reads YouTube's
+own component data (the spark icon, the Ask panel ID, the plus icon), and CSS
+falls back to language-independent attributes and then English labels. Any one
+layer is enough to hide a control.
 A Short presented solely as a regular watch link without Shorts markup may not
 be detected. Mobile YouTube, embedded players, and the mobile app are not supported.
 
