@@ -36,7 +36,7 @@ npm test
 npm run package
 ```
 
-The zip is written to `dist/NoShorts-0.1.0.zip`, with manifest.json at its root.
+The zip is written to `dist/NoShorts-<version>.zip`, with manifest.json at its root.
 Tests load the actual unpacked extension into Chromium and use intercepted
 YouTube HTML fixtures. They cover redirects, SPA navigation, browser Back,
 dynamic/recycled tiles, and keeping regular videos and unrelated sites intact.
@@ -67,6 +67,29 @@ testing in your own Chrome profile before store submission.
 
 ## Chrome Web Store
 
-See [store/listing.md](store/listing.md) for draft copy and the release checklist.
-Nothing has been submitted or published. Store approval is not guaranteed.
-See [PRIVACY.md](PRIVACY.md) for the privacy statement.
+See [store/listing.md](store/listing.md) for listing copy and
+[PRIVACY.md](PRIVACY.md) for the privacy statement.
+
+### Releasing
+
+Merge to main. When a merge changes `extension/`, the
+[Test and publish](.github/workflows/release.yml) workflow runs the tests,
+builds the zip, uploads it to the Chrome Web Store, and submits it for review.
+Chrome updates installs after Google approves it. Each upload also gets a
+GitHub release with the zip.
+
+The workflow sets the version itself: major.minor from `manifest.json`, and
+the workflow's run number as the patch. To start a new minor series, change
+major.minor in `manifest.json`. Don't edit the patch number by hand.
+
+The upload uses [chrome-webstore-upload-cli](https://github.com/fregante/chrome-webstore-upload-cli)
+and needs these repository secrets. Until they are set, the workflow skips the
+upload with a warning.
+
+| Secret | Where it comes from |
+|---|---|
+| `CWS_EXTENSION_ID` | The item's ID in the Chrome Web Store Developer Dashboard |
+| `CWS_PUBLISHER_ID` | Developer Dashboard, Settings |
+| `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` | A Google Cloud OAuth client. Follow [the keys guide](https://github.com/fregante/chrome-webstore-upload-keys). Publish the OAuth consent screen, or the refresh token expires after about 7 days. |
+
+To publish without a code change, run the workflow by hand from the Actions tab.
