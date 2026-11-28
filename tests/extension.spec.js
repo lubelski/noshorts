@@ -31,6 +31,68 @@ test('hides masthead doodle and Ask controls without hiding neighboring actions'
   await page.close();
 });
 
+test('hides the search box Ask slot by visual element type or label', async () => {
+  const page = await context.newPage();
+  await page.goto('https://www.youtube.com/feed/subscriptions');
+  await page.locator('main').evaluate(el => el.insertAdjacentHTML('beforeend', `
+    <ytd-masthead><yt-searchbox><div class="box"><input aria-label="Search">
+      <div id="by-ve" client-ve-type="307188"><button-view-model><button aria-label="Preguntar a YouTube">✦</button></button-view-model></div>
+      <div id="by-label"><button-view-model><button aria-label="Ask YouTube"><div>Ask YouTube</div></button></button-view-model></div>
+      <button-view-model><button aria-label="Search">Go</button></button-view-model></div></yt-searchbox></ytd-masthead>
+    <ytd-engagement-panel-section-list-renderer target-id="PAyouchat" id="panel">Chat</ytd-engagement-panel-section-list-renderer>
+    <yt-video-description-youchat-section-view-model id="desc">Ask questions</yt-video-description-youchat-section-view-model>`));
+  for (const id of ['#by-ve', '#by-label', '#panel', '#desc'])
+    await expect(page.locator(id)).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Search' })).toBeVisible();
+  await expect(page.getByText('Go', { exact: true })).toBeVisible();
+  await page.close();
+});
+
+test('hides Ask and Create by YouTube component data in any language', async () => {
+  const page = await context.newPage();
+  await page.goto('https://www.youtube.com/watch?v=regular');
+  // Runs in the page's main world, like YouTube's own components.
+  await page.evaluate(() => {
+    const button = (id, label, data, wrap) => {
+      const bvm = document.createElement('button-view-model');
+      bvm.data = data;
+      bvm.innerHTML = `<button>${label}</button>`;
+      const outer = wrap ? document.createElement('yt-button-view-model') : bvm;
+      if (wrap) outer.append(bvm);
+      outer.id = id;
+      return outer;
+    };
+    const actions = document.createElement('div');
+    actions.append(
+      button('action-ask', 'Preguntar', { iconName: 'SPARK' }, true),
+      button('panel-ask', 'Fragen', { onTap: { innertubeCommand: { showEngagementPanelEndpoint: { panelIdentifier: 'PAyouchat' } } } }, true),
+      button('share', 'Compartir', { iconName: 'SHARE' }, true));
+    const masthead = document.createElement('ytd-masthead');
+    const create = document.createElement('ytd-button-renderer');
+    create.id = 'create';
+    create.data = { icon: { iconType: 'ADD' } };
+    create.textContent = 'Crear';
+    masthead.append(create);
+    const menuItem = document.createElement('ytd-menu-service-item-renderer');
+    menuItem.id = 'menu-item';
+    menuItem.data = { icon: { iconType: 'SPARK' } };
+    menuItem.textContent = 'Preguntar';
+    document.querySelector('main').append(actions, masthead, menuItem);
+  });
+  for (const id of ['#action-ask', '#panel-ask', '#create', '#menu-item'])
+    await expect(page.locator(id)).toBeHidden();
+  await expect(page.locator('#share')).toBeVisible();
+
+  // YouTube recycles elements: new data and a re-render must unhide it.
+  await page.evaluate(() => {
+    const item = document.querySelector('#menu-item');
+    item.data = { icon: { iconType: 'FLAG' } };
+    item.textContent = 'Denunciar';
+  });
+  await expect(page.locator('#menu-item')).toBeVisible();
+  await page.close();
+});
+
 test('hides the Premium wordmark but keeps the logo icon and standard wordmark', async () => {
   const page = await context.newPage();
   await page.goto('https://www.youtube.com/feed/subscriptions');
